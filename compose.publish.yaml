@@ -1,0 +1,9 @@
+services:
+  web:
+    image: "${DOCKER_IMAGE:?Define DOCKER_IMAGE}:${IMAGE_TAG:?Define IMAGE_TAG}"
+    build:
+      platforms:
+        - linux/amd64
+        - linux/arm64
+      tags:
+        - "${DOCKER_IMAGE}:sha-${COMMIT_SHA:?Define COMMIT_SHA}"

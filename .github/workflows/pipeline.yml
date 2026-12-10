@@ -1,0 +1,105 @@
+name: React CI y Docker Hub
+
+on:
+  push:
+    branches: [dev, main]
+  pull_request:
+    branches: [dev, main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pipeline-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Test automatizado y build React
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - name: Resultado de pruebas
+        run: echo "### Tests de React y build completados correctamente" >> "$GITHUB_STEP_SUMMARY"
+
+  container:
+    name: Construir y probar con Compose
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      DOCKER_IMAGE: tdc13-react
+      IMAGE_TAG: ci
+      APP_PORT: '8080'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Construir imagen
+        run: docker compose build
+      - name: Levantar y esperar el healthcheck
+        run: docker compose up -d --wait --wait-timeout 90
+      - name: Verificar HTTP y página
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(curl --fail --silent http://localhost:8080/health)" = "ok"
+          curl --fail --silent http://localhost:8080/ | grep -q 'TDC-13 | React en la nube'
+          curl --fail --silent http://localhost:8080/ruta-demo | grep -q '<div id="root"></div>'
+          echo "### Contenedor saludable y HTTP verificado" >> "$GITHUB_STEP_SUMMARY"
+      - name: Logs ante fallo
+        if: failure()
+        run: docker compose logs
+      - name: Detener contenedor
+        if: always()
+        run: docker compose down
+
+  publish:
+    name: Publicar imagen en Docker Hub
+    needs: [test, container]
+    if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      DOCKER_IMAGE: ${{ vars.DOCKERHUB_USERNAME }}/${{ vars.DOCKERHUB_REPOSITORY || 'tdc-13-react' }}
+      IMAGE_TAG: ${{ github.ref_name }}
+      COMMIT_SHA: ${{ github.sha }}
+      DOCKERHUB_USERNAME: ${{ vars.DOCKERHUB_USERNAME }}
+      DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Comprobar configuración
+        shell: bash
+        run: |
+          test -n "$DOCKERHUB_USERNAME" || { echo "::error::Falta la variable DOCKERHUB_USERNAME"; exit 1; }
+          test -n "$DOCKERHUB_TOKEN" || { echo "::error::Falta el secret DOCKERHUB_TOKEN"; exit 1; }
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550
+        with:
+          username: ${{ vars.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+      - name: Construir y publicar AMD64 y ARM64 con Compose
+        run: docker compose -f compose.yaml -f compose.publish.yaml build --push
+      - name: Actualizar latest desde main
+        if: github.ref == 'refs/heads/main'
+        run: docker buildx imagetools create --tag "$DOCKER_IMAGE:latest" "$DOCKER_IMAGE:sha-$COMMIT_SHA"
+      - name: Resultado de la automatización
+        shell: bash
+        run: |
+          {
+            echo "### Publicación completada"
+            echo "- Rama: $IMAGE_TAG"
+            echo "- Imagen: $DOCKER_IMAGE:$IMAGE_TAG"
+            echo "- Imagen por commit: $DOCKER_IMAGE:sha-$COMMIT_SHA"
+            echo "- Plataformas: linux/amd64, linux/arm64"
+            echo "- [Ver en Docker Hub](https://hub.docker.com/r/$DOCKER_IMAGE/tags)"
+            echo "- OCI pendiente de configurar al final con el usuario."
+          } >> "$GITHUB_STEP_SUMMARY"

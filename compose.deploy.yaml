@@ -1,0 +1,7 @@
+# Reserved for the final OCI stage. This file only pulls an existing image.
+services:
+  web:
+    image: "${DOCKER_IMAGE:?Define DOCKER_IMAGE}:${IMAGE_TAG:?Define IMAGE_TAG}"
+    ports:
+      - "${APP_PORT:-80}:80"
+    restart: unless-stopped
