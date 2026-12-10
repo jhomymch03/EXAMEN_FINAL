@@ -101,5 +101,25 @@ jobs:
             echo "- Imagen por commit: $DOCKER_IMAGE:sha-$COMMIT_SHA"
             echo "- Plataformas: linux/amd64, linux/arm64"
             echo "- [Ver en Docker Hub](https://hub.docker.com/r/$DOCKER_IMAGE/tags)"
-            echo "- OCI pendiente de configurar al final con el usuario."
+            echo "- Imagen lista para el despliegue en OCI."
           } >> "$GITHUB_STEP_SUMMARY"
+
+  deploy:
+    name: Desplegar y verificar en OCI
+    needs: publish
+    if: github.ref == 'refs/heads/main' && vars.OCI_DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      DOCKER_IMAGE: ${{ vars.DOCKERHUB_USERNAME || secrets.DOCKERHUB_USERNAME }}/${{ vars.DOCKERHUB_REPOSITORY || 'tdc-13-react' }}
+      DOCKERHUB_USERNAME: ${{ vars.DOCKERHUB_USERNAME || secrets.DOCKERHUB_USERNAME }}
+      DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+      COMMIT_SHA: ${{ github.sha }}
+      OCI_HOST: ${{ vars.OCI_HOST }}
+      OCI_USER: ${{ vars.OCI_USER || 'ubuntu' }}
+      OCI_SSH_KEY: ${{ secrets.OCI_SSH_KEY }}
+      OCI_KNOWN_HOSTS: ${{ secrets.OCI_KNOWN_HOSTS }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Descargar imagen, desplegar y comprobar IP pública
+        run: bash .github/scripts/deploy.sh

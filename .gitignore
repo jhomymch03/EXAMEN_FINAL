@@ -5,3 +5,15 @@ coverage/
 .env.*
 !.env.example
 *.log
+
+# Local Terraform configuration, state and SSH credentials
+**/.terraform/
+**/*.tfstate
+**/*.tfstate.*
+**/*.tfvars
+**/*.tfvars.json
+**/*.tfplan
+**/tfplan*
+**/.local/
+**/*.pem
+**/crash.log

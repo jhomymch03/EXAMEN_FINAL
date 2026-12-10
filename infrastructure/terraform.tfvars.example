@@ -1,0 +1,16 @@
+# Copy to terraform.tfvars locally and replace all placeholders.
+# Never commit private keys, tfvars, plans or state.
+tenancy_ocid           = "ocid1.tenancy.REPLACE"
+user_ocid              = "ocid1.user.REPLACE"
+fingerprint            = "REPLACE"
+private_key_path       = "C:/path/to/oci-api-key.pem"
+region                 = "sa-santiago-1"
+compartment_ocid       = "ocid1.compartment.REPLACE"
+ubuntu_2404_image_ocid = "ocid1.image.REPLACE"
+ssh_public_key         = "ssh-rsa REPLACE"
+ci_ssh_public_key      = "ssh-ed25519 REPLACE"
+subnet_ocid            = "ocid1.subnet.REPLACE"
+availability_domain    = "REPLACE:SA-SANTIAGO-1-AD-1"
+instance_shape         = "VM.Standard.E2.1.Micro"
+# Set the authorized source. 0.0.0.0/0 allows SSH from all Internet addresses.
+ssh_cidr               = "203.0.113.10/32"
