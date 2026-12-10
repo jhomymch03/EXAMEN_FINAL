@@ -68,23 +68,23 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
-      DOCKER_IMAGE: ${{ vars.DOCKERHUB_USERNAME }}/${{ vars.DOCKERHUB_REPOSITORY || 'tdc-13-react' }}
+      DOCKER_IMAGE: ${{ vars.DOCKERHUB_USERNAME || secrets.DOCKERHUB_USERNAME }}/${{ vars.DOCKERHUB_REPOSITORY || 'tdc-13-react' }}
       IMAGE_TAG: ${{ github.ref_name }}
       COMMIT_SHA: ${{ github.sha }}
-      DOCKERHUB_USERNAME: ${{ vars.DOCKERHUB_USERNAME }}
+      DOCKERHUB_USERNAME: ${{ vars.DOCKERHUB_USERNAME || secrets.DOCKERHUB_USERNAME }}
       DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       - name: Comprobar configuración
         shell: bash
         run: |
-          test -n "$DOCKERHUB_USERNAME" || { echo "::error::Falta la variable DOCKERHUB_USERNAME"; exit 1; }
+          test -n "$DOCKERHUB_USERNAME" || { echo "::error::Falta DOCKERHUB_USERNAME como variable o secret"; exit 1; }
           test -n "$DOCKERHUB_TOKEN" || { echo "::error::Falta el secret DOCKERHUB_TOKEN"; exit 1; }
       - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550
         with:
-          username: ${{ vars.DOCKERHUB_USERNAME }}
+          username: ${{ vars.DOCKERHUB_USERNAME || secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
       - name: Construir y publicar AMD64 y ARM64 con Compose
         run: docker compose -f compose.yaml -f compose.publish.yaml build --push
